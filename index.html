@@ -1,0 +1,370 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz 2ºC - Brooklyn 99</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --bg-color: #121212;
+  --text-color: #f0f0f0;
+  --card-bg: #1e1e1e;
+  --highlight: #ffc107;
+  --btn-bg: #333;
+  --btn-text: #fff;
+  --theme-icon-color: #fff;
+}
+body.light {
+  --bg-color: #f0f2f5;
+  --text-color: #333;
+  --card-bg: #fff;
+  --highlight: #ffc107;
+  --btn-bg: #333;
+  --btn-text: #fff;
+  --theme-icon-color: #000;
+}
+body {
+  font-family: 'Arial', sans-serif;
+  background: var(--bg-color);
+  color: var(--text-color);
+  margin: 0;
+  padding: 0;
+  transition: all 0.3s;
+}
+.screen {
+  display: none;
+  width: 90%;
+  max-width: 1000px;
+  margin: 50px auto;
+}
+.active {
+  display: block;
+}
+.menu, .question-card, .result-card {
+  background: var(--card-bg);
+  border-radius: 20px;
+  padding: 40px;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+  position: relative;
+  text-align: center;
+}
+.menu h1 {
+  font-size: 3em;
+  margin-bottom: 30px;
+  color: var(--highlight);
+}
+.theme-toggle {
+  position: fixed;
+  top: 15px;
+  right: 15px;
+  cursor: pointer;
+  font-size: 1.5em;
+  background: none;
+  border: none;
+  color: var(--theme-icon-color);
+  transition: transform 0.3s;
+}
+.theme-toggle:hover {transform: scale(1.2);}
+button {
+  font-size: 1.1em;
+  padding: 12px 25px;
+  border: none;
+  border-radius: 10px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  cursor: pointer;
+  margin: 10px 0;
+  transition: all 0.2s;
+}
+button:hover {opacity: 0.8;}
+button#nextBtn, button#restartBtn {
+  background: var(--highlight);
+  color: #000;
+  font-weight: bold;
+  margin-top: 20px;
+}
+.question-card h2 {
+  font-size: 1.6em;
+  margin-bottom: 25px;
+}
+.options {display: flex; flex-direction: column; gap: 15px; align-items: center;}
+.option {
+  background: #333;
+  padding: 15px;
+  border-radius: 12px;
+  cursor: pointer;
+  width: 80%;
+  max-width: 400px;
+  transition: all 0.2s;
+}
+.option:hover {background: #444;}
+.option input {display: none;}
+.option.selected {background: var(--highlight); color: #000;}
+.progress-bar {
+  width: 100%;
+  background: #333;
+  border-radius: 10px;
+  margin-bottom: 25px;
+  height: 20px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--highlight);
+  transition: width 0.3s;
+}
+
+/* Result Card */
+.result-card {
+  display: flex;
+  flex-direction: row;
+  gap: 40px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.result-left {
+  flex: 0 0 40%;
+  text-align: left;
+}
+.result-left img {
+  max-width: 220px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+.result-left h2 {
+  color: var(--highlight);
+  font-size: 2em;
+  margin-bottom: 15px;
+}
+.result-left p {
+  font-size: 1.1em;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.result-right {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+#radarChart {
+  width: 100% !important;
+  max-width: 500px;
+  height: 500px !important;
+}
+
+/* Group */
+.group-fixed {
+  position: fixed;
+  bottom: 15px;
+  right: 15px;
+  font-size: 0.95em;
+  font-style: italic;
+  color: var(--text-color);
+}
+body.light .group-fixed {color: #333;}
+</style>
+</head>
+<body>
+
+<button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙</button>
+
+<!-- Tela Inicial -->
+<div class="screen active" id="menuScreen">
+  <div class="menu">
+    <h1>2ºC - Colégio Visão</h1>
+    <button onclick="startQuiz()">Começar Quiz</button>
+  </div>
+  <div class="group-fixed">
+    Grupo: Alice Andrade, Johana do Carmo, João Pedro, Lucas Gabriel, Luís Filipe, Maria Júlia Estevão, Paulo Vinícius, Yuri Avelino, Yuri Cavalcanti
+  </div>
+</div>
+
+<!-- Tela do Quiz -->
+<div class="screen" id="quizScreen">
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+  <div class="question-card" id="questionContainer"></div>
+</div>
+
+<!-- Tela de Resultado -->
+<div class="screen" id="resultScreen">
+  <div class="result-card" id="resultCard"></div>
+</div>
+
+<script>
+const quizData = [
+  "Eu busco aprender coisas novas que possam me ajudar na minha futura profissão?",
+  "Eu tenho o hábito de estudar ou ler além do que é exigido pela escola?",
+  "Eu reviso meus estudos antes das provas para fixar melhor o conteúdo?",
+  "Eu aproveito as oportunidades de cursos, palestras ou oficinas para ampliar meus conhecimentos?",
+  "Eu uso uma agenda, planner ou aplicativo para planejar meu tempo?",
+  "Eu consigo identificar e fazer primeiro as tarefas mais importantes?",
+  "Eu evito distrações, como o celular, quando preciso me concentrar?",
+  "Eu consigo cumprir prazos e concluir minhas tarefas no tempo certo?",
+  "Eu durmo no mínimo 8h para me sentir descansado(a) no dia seguinte?",
+  "Eu procuro me alimentar bem para ter energia e disposição?",
+  "Eu pratico alguma atividade física com regularidade?",
+  "Eu reservo momentos para descansar e recuperar minha energia mental?",
+  "Eu costumo ouvir e respeitar as opiniões dos colegas?",
+  "Tenho amigos que me incentivam a estudar e crescer profissionalmente?",
+  "Participo de grupos, projetos ou atividades que desenvolvem trabalho em equipe?",
+  "Eu procuro ajudar os outros quando precisam de apoio ou orientação?",
+  "Eu consigo manter a calma e o foco mesmo em momentos de estresse?",
+  "Eu tenho clareza sobre o que quero para o meu futuro profissional e ajo para alcançar isso?",
+  "Eu reservo tempo para relaxar e cuidar do meu bem-estar emocional?",
+  "Eu encaro os desafios com motivação, tentando aprender com cada experiência?"
+];
+
+const characters = [
+  {
+    name:"AMY SANTIAGO",
+    img:"https://cdn.costumewall.com/wp-content/uploads/2019/06/amy-santiago-costume.jpg",
+    desc:`🔵 AMY SANTIAGO — O cérebro estrategista com coração nerd
+
+Você é organizado(a) no nível “minha vida tem código de cores”. Quando você decide algo, você vai até o fim — planilhas, post-its e café na mão.
+
+As pessoas podem até achar que você é competitivo(a), mas no fundo você só quer ser a melhor versão de si mesmo(a). Você ama aprender, ama listas, e provavelmente tem orgulho da sua caligrafia.
+
+Pontos fortes: disciplina, foco, ambição saudável.
+Pontos fracos: leva tudo um pouco sério demais.
+Frase que combina: “Planejamento nunca é demais.”`,
+    radar:[10,10,8,7,9,10,6]
+  },
+  {
+    name:"JAKE PERALTA",
+    img:"https://pbs.twimg.com/profile_images/1412020259981234179/R-8hB5Pl_400x400.jpg",
+    desc:`🟡 JAKE PERALTA — O caos genial que sempre dá um jeito
+
+Você é energia pura e criatividade em forma humana. Talvez você não seja o(a) mais organizado(a), MAS você compensa sendo divertido(a), espontâneo(a) e surpreendentemente inteligente quando importa.
+
+Seu cérebro funciona como aqueles vídeos de “5 ideias malucas que deram certo”.
+
+Você é o tipo de pessoa que ilumina qualquer ambiente só de entrar.
+
+Pontos fortes: improviso, humor, pensamento rápido.
+Pontos fracos: às vezes… só às vezes… falta um pouco de foco.
+Frase que combina: “Eu tenho um plano! (Mentira, vou inventar agora mesmo.)”`,
+    radar:[6,5,6,8,7,8,10]
+  },
+  {
+    name:"ROSA DIAZ",
+    img:"https://i.pinimg.com/474x/3f/ae/24/3fae243f9721a8409f74cdbedad393cf.jpg",
+    desc:`🔥 ROSA DIAZ — O(a) durão que sente mais do que demonstra
+
+Você passa uma vibe de pessoa fechada, direta e impossível de intimidar. Mas quem te conhece de verdade sabe que você tem um coração gigante — só bem escondido.
+
+Você não gosta de fofoca, enrolação ou frescura. Você é intenso(a), leal e alguém que ninguém quer ver bravo(a).
+
+Pontos fortes: coragem, autenticidade, independência.
+Pontos fracos: dificuldade em demonstrar sentimentos.
+Frase que combina: “Eu não sou fria. Eu sou seletiva.”`,
+    radar:[7,7,7,6,8,7,9]
+  },
+  // Adicione os outros personagens aqui (Holt, Terry, Charles, Gina, Hitchcock & Scully)
+];
+
+const options = ["Nunca", "Às vezes", "Frequentemente", "Sempre"];
+let currentQuestion = 0;
+
+function startQuiz(){
+  document.getElementById('menuScreen').classList.remove('active');
+  document.getElementById('quizScreen').classList.add('active');
+  showQuestion();
+}
+
+function showQuestion(){
+  const q = quizData[currentQuestion];
+  const container = document.getElementById('questionContainer');
+  let html = `<h2>${currentQuestion+1}. ${q}</h2><div class="options">`;
+  options.forEach((opt,i)=>{
+    html += `<div class="option" onclick="selectOption(this)">${opt}</div>`;
+  });
+  html += `</div><button id="nextBtn" onclick="nextQuestion()">Próxima</button>`;
+  container.innerHTML = html;
+  document.getElementById('progressFill').style.width = ((currentQuestion)/quizData.length*100)+'%';
+}
+
+function selectOption(el){
+  document.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function nextQuestion(){
+  const selected = document.querySelector('.option.selected');
+  if(!selected){alert("Escolha uma opção!"); return;}
+  currentQuestion++;
+  if(currentQuestion<quizData.length){
+    showQuestion();
+  } else {
+    submitQuiz();
+  }
+}
+
+function submitQuiz(){
+  const rand = Math.floor(Math.random() * characters.length);
+  showResult(characters[rand]);
+}
+
+function showResult(char){
+  document.getElementById('quizScreen').classList.remove('active');
+  document.getElementById('resultScreen').classList.add('active');
+
+  document.getElementById('resultCard').innerHTML = `
+    <div class="result-left">
+      <img src="${char.img}" alt="${char.name}">
+      <h2>${char.name}</h2>
+      <p>${char.desc}</p>
+      <button id="restartBtn" onclick="restartQuiz()">Refazer Quiz</button>
+    </div>
+    <div class="result-right">
+      <canvas id="radarChart"></canvas>
+    </div>
+  `;
+
+  const ctx = document.getElementById('radarChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: ["Aprendizado","Organização","Saúde & Energia","Relacionamentos","Equilíbrio Emocional","Motivação / Propósito","Humor / Autenticidade"],
+      datasets: [{
+        label: char.name,
+        data: char.radar,
+        backgroundColor: 'rgba(255, 193, 7, 0.2)',
+        borderColor: 'rgba(255, 193, 7, 1)',
+        borderWidth: 2,
+        pointBackgroundColor: 'rgba(255, 193, 7, 1)'
+      }]
+    },
+    options: {
+      scales: {
+        r: {
+          angleLines: { color: '#666' },
+          grid: { color: '#666' },
+          pointLabels: { color: getComputedStyle(document.body).getPropertyValue('--text-color') },
+          ticks: { display: false } // remove números
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+function restartQuiz(){
+  currentQuestion=0;
+  document.getElementById('resultScreen').classList.remove('active');
+  document.getElementById('menuScreen').classList.add('active');
+}
+
+function toggleTheme(){
+  document.body.classList.toggle('light');
+  document.getElementById('themeBtn').textContent = document.body.classList.contains('light') ? "🌑" : "☀️";
+}
+</script>
+
+</body>
+</html>
